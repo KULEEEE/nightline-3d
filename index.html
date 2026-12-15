@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nightline · 네온 활주로</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#081024;color:#eafaff;font-family:Barlow,system-ui,sans-serif}canvas{display:block;width:100vw;height:100dvh;touch-action:none}header,footer{position:fixed;left:5vw;right:5vw;display:flex;align-items:center;justify-content:space-between}header{top:max(24px,env(safe-area-inset-top));font-weight:800;letter-spacing:.12em}header span{font:700 16px monospace;color:#9effec}section{position:fixed;top:38%;left:50%;transform:translate(-50%,-50%);text-align:center;width:min(90vw,520px);background:#0c1635ed;border:1px solid #6bbdcc88;padding:28px 16px 30px;box-shadow:0 14px 70px #060b28aa}h1{margin:0;font-size:clamp(34px,7vw,65px);letter-spacing:-.055em}p{line-height:1.65;color:#ccdeef;margin:12px 0 20px}button{font:inherit;font-weight:800;cursor:pointer;color:#051d27;background:#7df9d6;border:0;border-radius:5px;padding:13px 28px;touch-action:manipulation}footer{bottom:max(20px,env(safe-area-inset-bottom));pointer-events:none}footer button{pointer-events:auto;background:#111d39dc;color:white;border:1px solid #73d8d899;font-size:23px;padding:10px 22px}[hidden]{display:none}
+</style>
+<canvas aria-label="네온 활주로 3D 게임 화면"></canvas><header>NIGHTLINE <span id="hud">0 / 900 m</span></header>
+<section id="panel"><h1 id="title">네온 활주로</h1><p id="message">좌우로 차선을 바꿔 붉은 방벽을 피해.<br>900m를 달리면 결승선이야.</p><button id="start">주행 시작</button></section>
+<footer hidden><button aria-label="왼쪽 차선" id="left">←</button><button aria-label="오른쪽 차선" id="right">→</button></footer>
+<script src="game.js"></script></html>

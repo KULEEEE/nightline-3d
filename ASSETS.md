@@ -5,4 +5,4 @@ The race car and construction barrier, including their color maps, are by Kenney
 - [Distribution mirror](https://github.com/auraoneai/aura3d-cc0-assets)
 - [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 
-The bundled Three.js renderer, glTF loader and geometry utilities use the MIT license in vendor/THREE-LICENSE.txt.
+The bundled Three.js renderer, glTF loader and geometry utilities use the MIT license in midnight-city/vendor/THREE-LICENSE.txt.

@@ -1,107 +1,131 @@
-'use strict';
-const canvas = document.querySelector('canvas');
-const ctx = canvas.getContext('2d');
-const get = id => document.getElementById(id);
-const controls = document.querySelector('footer');
-let w, h, focal, distance = 0, lane = 0, x = 0, active = false, last = 0;
-let barriers = [];
-const finish = 900;
-function resize() {
-  w = canvas.clientWidth; h = canvas.clientHeight;
-  const ratio = Math.min(devicePixelRatio || 1, 2);
-  canvas.width = w * ratio; canvas.height = h * ratio;
-  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-  focal = Math.min(w * .94, h * .96);
+import * as T from './vendor/engine.js';
+import {buildCity,texture} from './city.js';
+
+const finish=1500, spacing=3.5;
+const get=id=>document.getElementById(id);
+const canvas=document.querySelector('canvas'), controls=document.querySelector('footer');
+let distance=0, lane=0, active=false, previousTime=0, obstacles=[], car;
+const scene=new T.Scene();
+scene.fog=new T.FogExp2(0x383d50,.012);
+canvas.style.background='linear-gradient(#10192c 0%,#323b55 38%,#685660 57%,#333a48 78%)';
+const camera=new T.PerspectiveCamera(60,1,.15,340);
+const loader=new T.GLTFLoader();
+const red=new T.MeshBasicMaterial({color:0xff332a}), amber=new T.MeshBasicMaterial({color:0xffae32});
+function box(parent,x,y,z,w,h,d,material){
+  const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),material);
+  mesh.position.set(x,y,z);parent.add(mesh);return mesh;
 }
-function project([px, py, z]) {
-  return [w / 2 + (px - x * .24) * focal / z, h * .42 + (3.4 - py) * focal / z];
+async function model(path,axis,size,rotation){
+  const group=(await loader.loadAsync(path)).scene;
+  group.rotation.y=rotation;
+  const bounds=new T.Box3().setFromObject(group);
+  const scale=size/bounds.getSize(new T.Vector3())[axis];
+  group.scale.setScalar(scale);
+  group.position.y=-bounds.min.y*scale;
+  const wrapper=new T.Group();wrapper.add(group);return wrapper;
 }
-function face(vertices, color) {
-  ctx.beginPath();
-  vertices.map(project).forEach(([a,b],i) => i ? ctx.lineTo(a,b) : ctx.moveTo(a,b));
-  ctx.closePath(); ctx.fillStyle = color; ctx.fill();
-}
-function box(cx, y, z, width, height, depth, front, side, top) {
-  const l = cx-width/2, r = cx+width/2, t = y+height, far = z+depth;
-  const edge = cx > x*.24 ? l : r;
-  face([[edge,y,z],[edge,y,far],[edge,t,far],[edge,t,z]],side);
-  face([[l,t,z],[r,t,z],[r,t,far],[l,t,far]],top);
-  face([[l,y,z],[r,y,z],[r,t,z],[l,t,z]],front);
-}
-function strip(l,r,z,end,color) {
-  face([[l,0,z],[r,0,z],[r,0,end],[l,0,end]],color);
-}
-function draw() {
-  const sky = ctx.createLinearGradient(0,0,0,h);
-  sky.addColorStop(0,'#07122c'); sky.addColorStop(.42,'#9c5879');
-  sky.addColorStop(.44,'#282142'); sky.addColorStop(1,'#0a1229');
-  ctx.fillStyle=sky; ctx.fillRect(0,0,w,h);
-  ctx.fillStyle='#ffc599'; ctx.beginPath(); ctx.arc(w*.63,h*.38,Math.min(w,h)*.079,0,Math.PI*2); ctx.fill();
-  for(let i=0;i<65;i++){
-    ctx.fillStyle='#d6c8e0'; ctx.fillRect((i*0.618034%1)*w,(i*i*.1723%1)*h*.33,1.5,1.5);
+function start(){
+  distance=0;lane=0;car.position.x=0;car.rotation.z=0;
+  obstacles=[];
+  let previousSafe=0;
+  for(let at=36;at<finish-14;){
+    const progress=at/finish;
+    const safe=(previousSafe+1+Math.floor(Math.random()*2))%3;
+    const blocked=[0,1,2].filter(l=>l!==safe);
+    if(Math.random()<.48*(1-progress))blocked.splice(Math.floor(Math.random()*2),1);
+    for(const l of blocked)obstacles.push({at,lane:l-1});
+    const speed=24+19*progress;
+    at+=speed*(1.38-.52*progress+.12*Math.random()+.12*Math.abs(safe-previousSafe));
+    previousSafe=safe;
   }
-  strip(-4.8,4.8,1,260,'#1b233e');
-  const first=Math.floor(distance/7);
-  for(let i=first+34;i>=first;i--){
-    const z=i*7-distance+1;
-    if(z<1)continue;
-    for(const sign of [-1,1]){
-      const height=3+Math.abs(Math.sin(i*15.7+sign*3.6))*11;
-      const bx=sign*(9+2*Math.cos(i*2.3+sign));
-      box(bx,0,z,2.8,height,4,'#18213b','#24324f','#46526c');
-      box(bx,height*.76,z-.01,2.4,.13,.01,'#a6b5bf','#627895','#cfdfe1');
-      strip(sign*4.6,sign*4.75,z,z+7,'#6af4d6');
-      strip(sign*1.5,sign*1.55,z,z+3,'#8a96b4');
-    }
-  }
-  const gate = finish-distance+8;
-  if(gate>1 && gate<200){
-    box(-4.5,0,gate,.35,5,1,'#72ffd7','#316878','#b3ffe6');
-    box(4.5,0,gate,.35,5,1,'#72ffd7','#316878','#b3ffe6');
-    box(0,5,gate,9.35,.4,1,'#72ffd7','#316878','#b3ffe6');
-  }
-  for(let i=barriers.length-1;i>=0;i--){
-    const b=barriers[i], z=b.at-distance+8;
-    if(z<=1 || z>200)continue;
-    box(b.lane*3,0,z,2.45,1.15,1,'#bb4359','#71394f','#ff8896');
-    box(b.lane*3,.76,z-.02,2.44,.17,.01,'#ffcfab','#e18b91','#ffcfab');
-  }
-  face([[x-.32,.37,8],[x+.32,.37,8],[x,.30,7.25]],'#73ffe1');
-  face([[x-.95,.32,8],[x,.97,10.2],[x,.53,8.25]],'#befbeb');
-  face([[x+.95,.32,8],[x,.97,10.2],[x,.53,8.25]],'#4799ab');
+  active=true;previousTime=performance.now();get('panel').hidden=true;controls.hidden=false;
+  get('hud').textContent='0 / 1,500 m';
 }
-function end(won) {
-  active=false; controls.hidden=true; get('panel').hidden=false;
+function end(won){
+  active=false;controls.hidden=true;get('panel').hidden=false;
   get('title').textContent=won?'완주 성공!':'방벽 충돌';
-  get('message').textContent=Math.floor(distance)+'m 주행';
-  get('start').textContent='다시 달리기'; get('start').focus();
-}
-function start() {
-  distance=0; lane=0; x=0; barriers=[];
-  for(let at=36;at<finish-15;at+=28) barriers.push({at,lane:Math.floor(Math.random()*3)-1});
-  active=true; last=performance.now(); get('panel').hidden=true; controls.hidden=false;
-  get('hud').textContent='0 / 900 m';
+  get('message').textContent=Math.floor(distance).toLocaleString('ko-KR')+'m 주행';
+  get('start').textContent='다시 달리기';get('start').focus();
 }
 function steer(dir){if(active)lane=Math.max(-1,Math.min(1,lane+dir));}
-function frame(now){
-  const dt=Math.max(0,Math.min((now-last)/1000,.05)); last=now;
-  if(active){
-    distance=Math.min(finish,distance+dt*(19+distance*.009));
-    x+=(lane*3-x)*(1-Math.exp(-14*dt));
-    get('hud').textContent=Math.floor(distance)+' / 900 m';
-    if(barriers.some(b=>distance>=b.at-1 && distance<=b.at+1 && Math.abs(x-b.lane*3)<1.65))end(false);
-    else if(distance>=finish)end(true);
-  }
-  draw(); requestAnimationFrame(frame);
+function bind(){
+  get('start').onclick=start;get('left').onclick=()=>steer(-1);get('right').onclick=()=>steer(1);
+  addEventListener('keydown',e=>{
+    if(active && ['ArrowLeft','ArrowRight','a','d'].includes(e.key)){
+      e.preventDefault();if(!e.repeat)steer(['ArrowLeft','a'].includes(e.key)?-1:1);
+    }
+  });
+  let touchX=0;
+  canvas.onpointerdown=e=>{touchX=e.clientX;canvas.setPointerCapture(e.pointerId);};
+  canvas.onpointerup=e=>{if(Math.abs(e.clientX-touchX)>20)steer(Math.sign(e.clientX-touchX));};
 }
-get('start').onclick=start;
-get('left').onclick=()=>steer(-1); get('right').onclick=()=>steer(1);
-addEventListener('keydown',e=>{
-  if(active && ['ArrowLeft','ArrowRight','a','d'].includes(e.key)){
-    e.preventDefault(); if(!e.repeat)steer(['ArrowLeft','a'].includes(e.key)?-1:1);
+async function init(){
+  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
+  renderer.setClearColor(0,0);
+  function resize(){
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
+    renderer.setSize(w,h,false);camera.aspect=w/h;
+    camera.fov=w<h?68:53;camera.updateProjectionMatrix();
   }
+  resize();addEventListener('resize',resize);
+  scene.add(new T.HemisphereLight(0xffecdc,0x8c9ac3,2.15));
+  const light=new T.DirectionalLight(0xffdfb3,2.4);light.position.set(-6,11,5);scene.add(light);
+  const updateCity=buildCity(scene);
+  const [vehicle,barrier]=await Promise.all([
+    model('assets/car/race.glb','z',4.3,Math.PI),
+    model('assets/road/construction-barrier.glb','x',2.8,Math.PI/2)
+  ]);
+  car=vehicle;scene.add(car);
+  for(const side of [-1,1]){
+    box(car,side*.68,.69,2.04,.38,.09,.07,red);
+    box(barrier,side*1.04,1.63,0,.17,.13,.16,amber);
+  }
+  const hazard=new T.MeshBasicMaterial({map:texture(256,50,c=>{
+    c.fillStyle='#ffe8b2';c.fillRect(0,0,256,50);c.fillStyle='#ce4c24';
+    for(let x=-50;x<260;x+=58){
+      c.beginPath();c.moveTo(x,50);c.lineTo(x+28,50);c.lineTo(x+65,0);c.lineTo(x+37,0);c.fill();
+    }
+  })});
+  box(barrier,0,1.05,.67,2.7,.40,.10,hazard);
+  const pool=Array.from({length:20},()=>{const b=barrier.clone();scene.add(b);return b;});
+  const gate=new T.Group();scene.add(gate);
+  const mint=new T.MeshBasicMaterial({color:0x94ded8});
+  for(const side of [-1,1])box(gate,side*5.75,2.6,0,.18,5.2,.2,mint);
+  box(gate,0,5.2,0,11.7,.32,.25,mint);
+  const shadow=new T.Mesh(new T.PlaneGeometry(2.95,5.4),new T.MeshBasicMaterial({map:texture(96,128,(c,w,h)=>{
+    c.scale(w,h);const g=c.createRadialGradient(.5,.5,.12,.5,.5,.5);
+    g.addColorStop(0,'#040712ee');g.addColorStop(.76,'#040712aa');g.addColorStop(1,'#04071200');c.fillStyle=g;c.fillRect(0,0,1,1);
+  }),transparent:true,depthWrite:false}));
+  shadow.rotation.x=-Math.PI/2;shadow.position.y=.036;scene.add(shadow);
+  function frame(now){
+    const dt=Math.max(0,Math.min((now-previousTime)/1000,.06));previousTime=now;
+    if(active){
+      const before=distance;
+      distance=Math.min(finish,distance+dt*(24+19*distance/finish));
+      car.position.x+=(lane*spacing-car.position.x)*(1-Math.exp(-12*dt));
+      car.rotation.z=(lane*spacing-car.position.x)*-.045;
+      get('hud').textContent=Math.floor(distance).toLocaleString('ko-KR')+' / 1,500 m';
+      if(obstacles.some(b=>distance>=b.at-2.2 && before<=b.at+2.1 && Math.abs(car.position.x-b.lane*spacing)<2.12))end(false);
+      else if(distance>=finish)end(true);
+    }
+    updateCity(distance);shadow.position.x=car.position.x;
+    const visible=obstacles.filter(b=>b.at-distance>=-11 && b.at-distance<185);
+    pool.forEach((mesh,i)=>{
+      const b=visible[i];mesh.visible=!!b;
+      if(b)mesh.position.set(b.lane*spacing,0,distance-b.at);
+    });
+    gate.position.z=distance-finish;gate.visible=gate.position.z>-175;
+    const portrait=camera.aspect<1;
+    const cameraZ=portrait?10.8:8.3;
+    camera.position.set(car.position.x*.32,portrait?4.8:3.5,cameraZ);
+    camera.lookAt(car.position.x*.20,1.1,-15);
+    renderer.render(scene,camera);requestAnimationFrame(frame);
+  }
+  obstacles=[{at:34,lane:-1},{at:34,lane:0},{at:65,lane:1}];
+  bind();get('start').disabled=false;get('start').textContent='주행 시작';requestAnimationFrame(frame);
+}
+init().catch(error=>{
+  console.error(error);get('message').textContent='3D 화면을 준비할 수 없어. WebGL을 지원하는 브라우저에서 다시 열어줘.';
+  get('start').textContent='다시 불러오기';get('start').disabled=false;get('start').onclick=()=>location.reload();
 });
-let touchX=0;
-canvas.onpointerdown=e=>{touchX=e.clientX;canvas.setPointerCapture(e.pointerId);};
-canvas.onpointerup=e=>{if(Math.abs(e.clientX-touchX)>22)steer(Math.sign(e.clientX-touchX));};
-addEventListener('resize',resize); resize(); requestAnimationFrame(frame);

@@ -13,19 +13,23 @@ const mapped=map=>new T.MeshBasicMaterial({map});
 let seed=73132;
 function random(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;}
 
-function facade(index){
-  const colors=['#ffcf91','#ffefcf','#c3e3ef','#99c7d4'];
-  return mapped(texture(256,512,(c,w,h)=>{
-    c.fillStyle=['#202c3a','#33303a','#262e3b','#293441'][index];c.fillRect(0,0,w,h);
-    for(let y=4;y<h;y+=16){
-      c.fillStyle='#101c29';c.fillRect(0,y+12,w,3);
-      const lit=random()*.55;
-      for(let x=4;x<w;x+=16){
-        c.fillStyle=random()<lit?colors[Math.floor(random()*4)]:'#374452';
-        c.fillRect(x,y,11,9);c.fillStyle='#161c2e66';c.fillRect(x,y,11,3);
-      }
-    }
-  }));
+function facade(id) {
+  function load(channel, colorSpace='') {
+    const image=new Image();
+    const map=new T.CanvasTexture(image);
+    map.colorSpace=colorSpace;
+    map.wrapS=map.wrapT=T.RepeatWrapping;
+    map.anisotropy=4;
+    image.onload=()=>{map.needsUpdate=true;};
+    image.src=new URL(`./assets/facades/${id}-${channel}.jpg`,import.meta.url);
+    return map;
+  }
+  return new T.MeshStandardMaterial({
+    map:load('Color',T.SRGBColorSpace), normalMap:load('NormalGL'),
+    roughnessMap:load('Roughness'), roughness:.88, metalness:.18,
+    emissive:0xffffff, emissiveMap:load('Emission',T.SRGBColorSpace),
+    emissiveIntensity:.85, envMapIntensity:.55
+  });
 }
 export function buildCity(scene){
   const root=new T.Group(), batches=new Map();
@@ -62,7 +66,19 @@ export function buildCity(scene){
   dampness.colorSpace='';dampness.wrapT=T.RepeatWrapping;dampness.repeat.y=12;
   const wetRoad=new T.MeshStandardMaterial({map:asphalt,roughness:.8,roughnessMap:dampness,metalness:.12,envMapIntensity:.55});
   block(wetRoad,0,-.12,-96,12,.24,192);
-  const walls=Array.from({length:4},(_,i)=>facade(i));
+  const walls=['011','013'].map(facade);
+  function towerWall(x,y,z,w,h,d){
+    const material=walls[Math.floor(random()*walls.length)];
+    const geometry=cube.clone();
+    const {uv,normal}=geometry.attributes;
+    const offset=random();
+    for(let i=0;i<uv.count;i++){
+      const span=Math.abs(normal.getX(i))>.5?d:w;
+      uv.setXY(i,offset+uv.getX(i)*span/56,uv.getY(i)*h/56);
+    }
+    shape(geometry,material,x,y,z,w,h,d);
+    geometry.dispose();
+  }
   const roof=basic('#283142'),frames=basic('#1b2431');
   const shops=['#b49d7e','#ad8876','#8fa8a8'].map(tint=>mapped(texture(256,96,c=>{
     c.fillStyle=tint;c.fillRect(0,0,256,96);
@@ -99,14 +115,14 @@ export function buildCity(scene){
       block(stripe,side*1.75,.012,z,.10,.018,3.5);
       if(i%2===0){
         const height=11+random()*31, width=5+random()*2;
-        block(walls[Math.floor(random()*4)],side*(8.7+width/2),height/2,z,width,height,14.8);
+        towerWall(side*(8.7+width/2),height/2,z,width,height,14.8);
         block(roof,side*(8.7+width/2),height+.6,z,width*.64,1.2,8);
         block(shops[(i/2+(side+1))%3],side*8.62,1.8,z,.16,3.2,13.8);
         for(let j=-6;j<=6;j+=3)block(frames,side*8.49,1.8,z+j,.14,3.25,.14);
         const sign=signs[(i/2+(side+1)*2)%signs.length];
         block(sign,side*8.1,3.6,z,1.3,1.1,5.5);
         const tower=26+random()*56;
-        block(walls[Math.floor(random()*4)],side*(25+random()*15),tower/2,z-3,8,tower,11);
+        towerWall(side*(25+random()*15),tower/2,z-3,8,tower,11);
       }
       if(i===8 && side===1){
         const board=mapped(texture(512,156,c=>{

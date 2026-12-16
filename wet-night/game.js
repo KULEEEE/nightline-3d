@@ -10,7 +10,7 @@ scene.fog=new T.FogExp2(0x383d50,.012);
 canvas.style.background='linear-gradient(#10192c 0%,#323b55 38%,#685660 57%,#333a48 78%)';
 const camera=new T.PerspectiveCamera(60,1,.15,340);
 const loader=new T.GLTFLoader();
-const red=new T.MeshBasicMaterial({color:0xff332a}), amber=new T.MeshBasicMaterial({color:0xffae32});
+const amber=new T.MeshBasicMaterial({color:0xffae32});
 function box(parent,x,y,z,w,h,d,material){
   const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),material);
   mesh.position.set(x,y,z);parent.add(mesh);return mesh;
@@ -21,7 +21,8 @@ async function model(path,axis,size,rotation){
   const bounds=new T.Box3().setFromObject(group);
   const scale=size/bounds.getSize(new T.Vector3())[axis];
   group.scale.setScalar(scale);
-  group.position.y=-bounds.min.y*scale;
+  const center=bounds.getCenter(new T.Vector3());
+  group.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
   const wrapper=new T.Group();wrapper.add(group);return wrapper;
 }
 function start(){
@@ -59,6 +60,34 @@ function bind(){
   canvas.onpointerdown=e=>{touchX=e.clientX;canvas.setPointerCapture(e.pointerId);};
   canvas.onpointerup=e=>{if(Math.abs(e.clientX-touchX)>20)steer(Math.sign(e.clientX-touchX));};
 }
+function makeBarrier(){
+  const barrier=new T.Group();
+  const grain=texture(256,128,(c,w,h)=>{
+    c.fillStyle='#928e88';c.fillRect(0,0,w,h);
+    for(let i=0;i<9000;i++){
+      c.fillStyle=Math.random()<.5?'#39383355':'#eee9dc55';
+      c.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1);
+    }
+  });
+  grain.wrapS=grain.wrapT=T.RepeatWrapping;
+  const section=new T.Shape();
+  section.moveTo(-.52,.05);section.lineTo(.52,.05);section.lineTo(.52,.25);
+  section.lineTo(.25,.68);section.lineTo(.19,1.28);section.lineTo(-.19,1.28);
+  section.lineTo(-.25,.68);section.lineTo(-.52,.25);section.closePath();
+  const concrete=new T.MeshStandardMaterial({map:grain,bumpMap:grain,bumpScale:.023,roughness:.86});
+  const body=new T.ExtrudeGeometry(section,{depth:2.72,bevelThickness:.035,bevelSize:.035,bevelSegments:1});
+  body.translate(0,0,-1.36);body.rotateY(Math.PI/2);
+  barrier.add(new T.Mesh(body,concrete));
+  const hazard=new T.MeshStandardMaterial({roughness:.31,map:texture(256,50,c=>{
+    c.fillStyle='#ffe8b2';c.fillRect(0,0,256,50);c.fillStyle='#ce4c24';
+    for(let x=-50;x<260;x+=58){
+      c.beginPath();c.moveTo(x,50);c.lineTo(x+28,50);c.lineTo(x+65,0);c.lineTo(x+37,0);c.fill();
+    }
+  })});
+  box(barrier,0,.99,.25,2.64,.32,.07,hazard);
+  for(const side of [-1,1])box(barrier,side*1.04,1.33,0,.18,.10,.13,amber);
+  return barrier;
+}
 async function init(){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
   renderer.setClearColor(0,0);
@@ -69,25 +98,23 @@ async function init(){
     camera.fov=w<h?68:53;camera.updateProjectionMatrix();
   }
   resize();addEventListener('resize',resize);
-  scene.add(new T.HemisphereLight(0xffecdc,0x8c9ac3,2.15));
-  const light=new T.DirectionalLight(0xffdfb3,2.4);light.position.set(-6,11,5);scene.add(light);
+  scene.add(new T.HemisphereLight(0xffecdc,0x8c9ac3,.95));
+  const light=new T.DirectionalLight(0xffdfb3,1.35);light.position.set(-6,11,5);scene.add(light);
   const updateCity=buildCity(scene);
-  const [vehicle,barrier]=await Promise.all([
-    model('assets/car/race.glb','z',4.3,Math.PI),
-    model('assets/road/construction-barrier.glb','x',2.8,Math.PI/2)
+  const [vehicle,sky]=await Promise.all([
+    model('assets/car/concept.glb','z',4.3,Math.PI),
+    new T.RGBELoader().loadAsync('assets/sky/rooftop.hdr')
   ]);
+  sky.mapping=T.EquirectangularReflectionMapping;
+  scene.environment=sky;scene.environmentIntensity=.72;
   car=vehicle;scene.add(car);
   for(const side of [-1,1]){
-    box(car,side*.68,.69,2.04,.38,.09,.07,red);
-    box(barrier,side*1.04,1.63,0,.17,.13,.16,amber);
+    const beam=new T.SpotLight(0xfff0d5,380,55,.38,.65,1.5);
+    beam.position.set(side*.72,.62,-1.92);
+    beam.target.position.set(side*1.15,.12,-14);
+    car.add(beam,beam.target);
   }
-  const hazard=new T.MeshBasicMaterial({map:texture(256,50,c=>{
-    c.fillStyle='#ffe8b2';c.fillRect(0,0,256,50);c.fillStyle='#ce4c24';
-    for(let x=-50;x<260;x+=58){
-      c.beginPath();c.moveTo(x,50);c.lineTo(x+28,50);c.lineTo(x+65,0);c.lineTo(x+37,0);c.fill();
-    }
-  })});
-  box(barrier,0,1.05,.67,2.7,.40,.10,hazard);
+  const barrier=makeBarrier();
   const pool=Array.from({length:20},()=>{const b=barrier.clone();scene.add(b);return b;});
   const gate=new T.Group();scene.add(gate);
   const mint=new T.MeshBasicMaterial({color:0x94ded8});

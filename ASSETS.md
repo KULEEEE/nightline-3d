@@ -1,8 +1,6 @@
-The race car and construction barrier, including their color maps, are by Kenney, licensed CC0.
+# Nightline assets
 
-- [Car Kit](https://kenney.nl/assets/car-kit)
-- [City Kit (Roads)](https://kenney.nl/assets/city-kit-roads)
-- [Distribution mirror](https://github.com/auraoneai/aura3d-cc0-assets)
-- [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
-
-The bundled Three.js renderer, glTF loader and geometry utilities use the MIT license in midnight-city/vendor/THREE-LICENSE.txt.
+- [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Game version uses simplified geometry, smaller textures, alpha-blended glass and the default paint. [Model license and logo terms](wet-night/assets/car/LICENSE.md).
+- [Rooftop Night](https://polyhaven.com/a/rooftop_night) from Poly Haven, CC0. The 1K HDR panorama supplies environment lighting.
+- The concrete barrier geometry, concrete grain, diagonal panel and asphalt textures are generated in the game.
+- Three.js, GLTFLoader, RGBELoader and geometry utilities use the [MIT license](wet-night/vendor/THREE-LICENSE.txt).

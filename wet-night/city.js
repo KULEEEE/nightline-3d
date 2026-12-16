@@ -49,8 +49,19 @@ export function buildCity(scene){
     }
   });
   asphalt.wrapT=T.RepeatWrapping;asphalt.repeat.y=12;
-  const pavement=basic('#49505a'),curb=basic('#93969a'),stripe=basic('#cfcbba');
-  block(mapped(asphalt),0,-.12,-96,12,.24,192);
+  const pavement=basic('#49505a'),curb=basic('#93969a'),stripe=new T.MeshStandardMaterial({color:'#cfcbba',roughness:.38});
+  const dampness=texture(128,256,(c,w,h)=>{
+    c.fillStyle='#818181';c.fillRect(0,0,w,h);
+    for(let i=0;i<250;i++){
+      const x=random()*w,y=random()*h,r=2+random()*11;
+      const patch=c.createRadialGradient(x,y,0,x,y,r);
+      patch.addColorStop(0,'#343434');patch.addColorStop(1,'#34343400');
+      c.fillStyle=patch;c.fillRect(x-r,y-r,r*2,r*2);
+    }
+  });
+  dampness.colorSpace='';dampness.wrapT=T.RepeatWrapping;dampness.repeat.y=12;
+  const wetRoad=new T.MeshStandardMaterial({map:asphalt,roughness:.8,roughnessMap:dampness,metalness:.12,envMapIntensity:.55});
+  block(wetRoad,0,-.12,-96,12,.24,192);
   const walls=Array.from({length:4},(_,i)=>facade(i));
   const roof=basic('#283142'),frames=basic('#1b2431');
   const shops=['#b49d7e','#ad8876','#8fa8a8'].map(tint=>mapped(texture(256,96,c=>{

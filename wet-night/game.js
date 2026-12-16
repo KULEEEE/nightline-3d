@@ -2,6 +2,7 @@ import * as T from './vendor/engine.js';
 import {buildCity,texture} from './city.js';
 
 const finish=1500, spacing=3.5;
+const speedAt=progress=>32+26*progress;
 const get=id=>document.getElementById(id);
 const canvas=document.querySelector('canvas'), controls=document.querySelector('footer');
 let distance=0, lane=0, active=false, previousTime=0, obstacles=[], car;
@@ -35,7 +36,7 @@ function start(){
     const blocked=[0,1,2].filter(l=>l!==safe);
     if(Math.random()<.48*(1-progress))blocked.splice(Math.floor(Math.random()*2),1);
     for(const l of blocked)obstacles.push({at,lane:l-1});
-    const speed=24+19*progress;
+    const speed=speedAt(progress);
     at+=speed*(1.38-.52*progress+.12*Math.random()+.12*Math.abs(safe-previousSafe));
     previousSafe=safe;
   }
@@ -129,7 +130,7 @@ async function init(){
     const dt=Math.max(0,Math.min((now-previousTime)/1000,.06));previousTime=now;
     if(active){
       const before=distance;
-      distance=Math.min(finish,distance+dt*(24+19*distance/finish));
+      distance=Math.min(finish,distance+dt*speedAt(distance/finish));
       car.position.x+=(lane*spacing-car.position.x)*(1-Math.exp(-12*dt));
       car.rotation.z=(lane*spacing-car.position.x)*-.045;
       get('hud').textContent=Math.floor(distance).toLocaleString('ko-KR')+' / 1,500 m';
